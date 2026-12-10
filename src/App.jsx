@@ -208,6 +208,12 @@ function addOneHour(timeStr) {
   return `${String(hours + 1).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
 }
 
+function subtractOneHour(timeStr) {
+  const [hours, minutes] = timeStr.split(":").map(Number)
+  if (hours <= 0) return "00:00"
+  return `${String(hours - 1).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
+}
+
 function updateYearDigit(year, index, delta) {
   const digits = String(year).padStart(4, "0").split("").map(Number)
   if (index === 0) {
@@ -304,17 +310,27 @@ function App() {
 
   function handleStartTimeChange(nextTime) {
     if (!nextTime) return
+    if (nextTime === "23:59") {
+      setStartTime("23:58")
+      setEndTime("23:59")
+      return
+    }
     setStartTime(nextTime)
-    if (nextTime > endTime) {
+    if (nextTime >= endTime) {
       setEndTime(addOneHour(nextTime))
     }
   }
 
   function handleEndTimeChange(nextTime) {
     if (!nextTime) return
+    if (nextTime === "00:00") {
+      setStartTime("00:00")
+      setEndTime("00:01")
+      return
+    }
     setEndTime(nextTime)
-    if (nextTime < startTime) {
-      setStartTime(nextTime)
+    if (nextTime <= startTime) {
+      setStartTime(subtractOneHour(nextTime))
     }
   }
 
@@ -334,10 +350,13 @@ function App() {
       status: "open",
     }
 
+    const defaultTimes = getDefaultTimeRange()
     setAssignments([...assignments, newAssignment])
     setTitle("")
     setSubject("")
     setDescription("")
+    setStartTime(defaultTimes.startTime)
+    setEndTime(defaultTimes.endTime)
     setShowAllAssignments(false)
   }
 
