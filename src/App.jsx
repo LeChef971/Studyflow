@@ -3,13 +3,75 @@ import "./App.css"
 
 const DAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 const STORAGE_KEY = "studyflow.assignments"
+const PRIORITY_OPTIONS = [
+  { value: "hoog", label: "Hoog" },
+  { value: "gemiddeld", label: "Gemiddeld" },
+  { value: "laag", label: "Laag" },
+]
+const PRIORITY_RANK = {
+  laag: 1,
+  gemiddeld: 2,
+  hoog: 3,
+}
+const VALID_PRIORITIES = new Set(PRIORITY_OPTIONS.map((option) => option.value))
+
+function normalizeAssignment(item) {
+  const priority = VALID_PRIORITIES.has(item.priority)
+    ? item.priority
+    : "gemiddeld"
+  const progress =
+    typeof item.progress === "number" && Number.isFinite(item.progress)
+      ? Math.min(100, Math.max(0, Math.round(item.progress)))
+      : item.status === "done"
+        ? 100
+        : 0
+  const timeSpentSeconds =
+    typeof item.timeSpentSeconds === "number" &&
+    Number.isFinite(item.timeSpentSeconds) &&
+    item.timeSpentSeconds >= 0
+      ? Math.floor(item.timeSpentSeconds)
+      : 0
+
+  return {
+    ...item,
+    priority,
+    progress,
+    timeSpentSeconds,
+  }
+}
+
+function getPriorityLabel(priority) {
+  const match = PRIORITY_OPTIONS.find((option) => option.value === priority)
+  return match ? match.label : "Gemiddeld"
+}
+
+function formatDuration(totalSeconds, showSeconds = false) {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds || 0))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+  const seconds = safeSeconds % 60
+
+  if (showSeconds) {
+    const secStr = String(seconds).padStart(2, "0")
+    if (hours > 0) {
+      return `${hours}u ${String(minutes).padStart(2, "0")}m ${secStr}s`
+    }
+    return `${minutes}m ${secStr}s`
+  }
+
+  if (safeSeconds === 0) return "0 min"
+  if (hours > 0 && minutes > 0) return `${hours}u ${minutes}m`
+  if (hours > 0) return `${hours}u`
+  if (minutes > 0) return `${minutes} min`
+  return `${seconds} sec`
+}
 
 function loadAssignments() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (!saved) return []
     const parsed = JSON.parse(saved)
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed.map(normalizeAssignment) : []
   } catch {
     return []
   }
@@ -240,11 +302,17 @@ function App() {
   )
 
   const [assignments, setAssignments] = useState(loadAssignments)
+  const [editingId, setEditingId] = useState(null)
   const [title, setTitle] = useState("")
   const [subject, setSubject] = useState("")
   const [description, setDescription] = useState("")
   const [startTime, setStartTime] = useState(() => getDefaultTimeRange().startTime)
   const [endTime, setEndTime] = useState(() => getDefaultTimeRange().endTime)
+  const [priority, setPriority] = useState("gemiddeld")
+  const [progress, setProgress] = useState(0)
+  const [timeHours, setTimeHours] = useState("0")
+  const [timeMinutes, setTimeMinutes] = useState("0")
+  const [activeTimerId, setActiveTimerId] = useState(null)
   const [sheetDragY, setSheetDragY] = useState(0)
   const [isSheetDragging, setIsSheetDragging] = useState(false)
   const sheetRef = useRef(null)
@@ -264,6 +332,20 @@ function App() {
       // Ignore storage errors (e.g. private browsing / full quota)
     }
   }, [assignments])
+
+  useEffect(() => {
+    if (activeTimerId === null) return
+    const intervalId = setInterval(() => {
+      setAssignments((prev) =>
+        prev.map((item) =>
+          item.id === activeTimerId
+            ? { ...item, timeSpentSeconds: (item.timeSpentSeconds || 0) + 1 }
+            : item,
+        ),
+      )
+    }, 1000)
+    return () => clearInterval(intervalId)
+  }, [activeTimerId])
 
   useEffect(() => {
     function syncToday() {
@@ -334,10 +416,78 @@ function App() {
     }
   }
 
+  function resetForm() {
+    const defaultTimes = getDefaultTimeRange()
+    setEditingId(null)
+    setTitle("")
+    setSubject("")
+    setDescription("")
+    setStartTime(defaultTimes.startTime)
+    setEndTime(defaultTimes.endTime)
+    setPriority("gemiddeld")
+    setProgress(0)
+    setTimeHours("0")
+    setTimeMinutes("0")
+  }
+
+  function openAddSheet() {
+    resetForm()
+    setCalendarMonth(selectedDate)
+    setIsCalendarOpen(true)
+  }
+
+  function openEditSheet(assignment) {
+    if (activeTimerId === assignment.id) {
+      setActiveTimerId(null)
+    }
+    const totalMinutes = Math.floor((assignment.timeSpentSeconds || 0) / 60)
+    setEditingId(assignment.id)
+    setSelectedDate(assignment.deadline)
+    setCalendarMonth(assignment.deadline)
+    setTitle(assignment.title)
+    setSubject(assignment.subject === "Algemeen" ? "" : assignment.subject)
+    setDescription(assignment.description || "")
+    setStartTime(assignment.startTime || getDefaultTimeRange().startTime)
+    setEndTime(assignment.endTime || getDefaultTimeRange().endTime)
+    setPriority(assignment.priority || "gemiddeld")
+    setProgress(assignment.progress ?? 0)
+    setTimeHours(String(Math.floor(totalMinutes / 60)))
+    setTimeMinutes(String(totalMinutes % 60))
+    setIsCalendarOpen(true)
+  }
+
   function handleSaveAssignment(event) {
     event.preventDefault()
     const trimmedTitle = title.trim()
     if (!trimmedTitle) return
+
+    const hours = Math.max(0, Number.parseInt(timeHours, 10) || 0)
+    const minutes = Math.max(0, Number.parseInt(timeMinutes, 10) || 0)
+    const timeSpentSeconds = hours * 3600 + minutes * 60
+    const safeProgress = Math.min(100, Math.max(0, Math.round(Number(progress) || 0)))
+
+    if (editingId !== null) {
+      setAssignments((prev) =>
+        prev.map((item) =>
+          item.id === editingId
+            ? {
+                ...item,
+                subject: subject.trim() || "Algemeen",
+                title: trimmedTitle,
+                description: description.trim(),
+                startTime,
+                endTime,
+                deadline: selectedDate,
+                priority,
+                progress: safeProgress,
+                timeSpentSeconds,
+              }
+            : item,
+        ),
+      )
+      closeCalendar()
+      return
+    }
 
     const newAssignment = {
       id: Date.now(),
@@ -348,26 +498,37 @@ function App() {
       endTime,
       deadline: selectedDate,
       status: "open",
+      priority,
+      progress: safeProgress,
+      timeSpentSeconds,
     }
 
-    const defaultTimes = getDefaultTimeRange()
-    setAssignments([...assignments, newAssignment])
-    setTitle("")
-    setSubject("")
-    setDescription("")
-    setStartTime(defaultTimes.startTime)
-    setEndTime(defaultTimes.endTime)
+    setAssignments((prev) => [...prev, newAssignment])
+    resetForm()
     setShowAllAssignments(false)
   }
 
   function handleToggleDone(id) {
-    setAssignments(
-      assignments.map((item) =>
+    setAssignments((prev) =>
+      prev.map((item) =>
         item.id === id
           ? { ...item, status: item.status === "done" ? "open" : "done" }
           : item,
       ),
     )
+  }
+
+  function handleProgressChange(id, nextProgress) {
+    const safeProgress = Math.min(100, Math.max(0, Math.round(Number(nextProgress) || 0)))
+    setAssignments((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, progress: safeProgress } : item,
+      ),
+    )
+  }
+
+  function handleToggleTimer(id) {
+    setActiveTimerId((current) => (current === id ? null : id))
   }
 
   function closeCalendar() {
@@ -376,6 +537,9 @@ function App() {
     setIsSheetDragging(false)
     dragStateRef.current.active = false
     dragStateRef.current.dragging = false
+    if (editingId !== null) {
+      resetForm()
+    }
   }
 
   function handleSheetPointerDown(event) {
@@ -455,7 +619,14 @@ function App() {
   }
 
   const weekDays = getWeekDays(selectedDate)
-  const datesWithAssignments = new Set(assignments.map((item) => item.deadline))
+  const datePriorityMap = new Map()
+  for (const item of assignments) {
+    const itemPriority = item.priority || "gemiddeld"
+    const current = datePriorityMap.get(item.deadline)
+    if (!current || PRIORITY_RANK[itemPriority] > PRIORITY_RANK[current]) {
+      datePriorityMap.set(item.deadline, itemPriority)
+    }
+  }
   const visibleAssignments = showAllAssignments
     ? [...assignments].sort((a, b) => a.deadline.localeCompare(b.deadline))
     : assignments.filter((item) => item.deadline === selectedDate)
@@ -498,10 +669,7 @@ function App() {
           type="button"
           className="home__date-jump"
           aria-label="Kies datum en voeg opdracht toe"
-          onClick={() => {
-            setCalendarMonth(selectedDate)
-            setIsCalendarOpen(true)
-          }}
+          onClick={openAddSheet}
         >
           <svg
             width="18"
@@ -522,7 +690,7 @@ function App() {
         {weekDays.map((day) => {
           const isSelected = day.key === selectedDate
           const isToday = day.key === todayKey
-          const hasTasks = datesWithAssignments.has(day.key)
+          const dayPriority = datePriorityMap.get(day.key)
           return (
             <li
               key={day.key}
@@ -543,7 +711,12 @@ function App() {
                 </span>
                 <span className="home__day-label">{day.label}</span>
                 <span className="home__day-num">{day.num}</span>
-                {hasTasks && <span className="home__day-dot" aria-hidden="true" />}
+                {dayPriority && (
+                  <span
+                    className={`home__day-dot priority-dot--${dayPriority}`}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             </li>
           )
@@ -581,14 +754,24 @@ function App() {
         <ul className="home__tasks">
           {visibleAssignments.map((assignment) => {
             const isDone = assignment.status === "done"
+            const isTimerRunning = activeTimerId === assignment.id
+            const itemPriority = assignment.priority || "gemiddeld"
+            const itemProgress = assignment.progress ?? 0
             return (
               <li
                 key={assignment.id}
                 className={`home__task${isDone ? " home__task--done" : ""}`}
               >
                 <div className="home__task-row">
-                  <div>
-                    <p className="home__task-title">{assignment.title}</p>
+                  <div className="home__task-main">
+                    <div className="home__task-heading">
+                      <p className="home__task-title">{assignment.title}</p>
+                      <span
+                        className={`home__priority-badge home__priority-badge--${itemPriority}`}
+                      >
+                        {getPriorityLabel(itemPriority)}
+                      </span>
+                    </div>
                     {assignment.description && (
                       <p className="home__task-description">
                         {assignment.description}
@@ -599,13 +782,67 @@ function App() {
                       {assignment.startTime}–{assignment.endTime}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="home__task-toggle"
-                    onClick={() => handleToggleDone(assignment.id)}
-                  >
-                    {isDone ? "Afgerond" : "Markeer afgerond"}
-                  </button>
+                  <div className="home__task-actions">
+                    <button
+                      type="button"
+                      className="home__task-edit"
+                      onClick={() => openEditSheet(assignment)}
+                    >
+                      Bewerken
+                    </button>
+                    <button
+                      type="button"
+                      className="home__task-toggle"
+                      onClick={() => handleToggleDone(assignment.id)}
+                    >
+                      {isDone ? "Afgerond" : "Markeer afgerond"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="home__task-details">
+                  <div className="home__task-progress">
+                    <div className="home__task-progress-header">
+                      <span className="home__task-detail-label">Voortgang</span>
+                      <span className="home__task-progress-value">
+                        {itemProgress}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      className="home__progress-slider"
+                      style={{
+                        background: `linear-gradient(to right, var(--accent) ${itemProgress}%, #2a2a2a ${itemProgress}%)`,
+                      }}
+                      aria-label={`Voortgang voor ${assignment.title}`}
+                      value={itemProgress}
+                      onChange={(event) =>
+                        handleProgressChange(assignment.id, event.target.value)
+                      }
+                    />
+                  </div>
+
+                  <div className="home__task-time">
+                    <span className="home__task-time-value">
+                      Tijd:{" "}
+                      <strong>
+                        {formatDuration(
+                          assignment.timeSpentSeconds,
+                          isTimerRunning,
+                        )}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      className={`home__timer-btn${isTimerRunning ? " home__timer-btn--active" : ""}`}
+                      onClick={() => handleToggleTimer(assignment.id)}
+                    >
+                      {isTimerRunning ? "Pauzeer" : "Start timer"}
+                    </button>
+                  </div>
                 </div>
               </li>
             )
@@ -724,10 +961,7 @@ function App() {
                 type="button"
                 className="home__date-jump"
                 aria-label="Opdracht toevoegen"
-                onClick={() => {
-                  setCalendarMonth(selectedDate)
-                  setIsCalendarOpen(true)
-                }}
+                onClick={openAddSheet}
               >
                 <svg
                   width="18"
@@ -779,7 +1013,7 @@ function App() {
                         }
                         const isToday = cell.key === todayKey
                         const isSelected = cell.key === selectedDate
-                        const hasTasks = datesWithAssignments.has(cell.key)
+                        const dayPriority = datePriorityMap.get(cell.key)
 
                         return (
                           <button
@@ -796,7 +1030,11 @@ function App() {
                           >
                             <span className="fullcal__day-num">{cell.num}</span>
                             <span className="fullcal__dot-slot" aria-hidden="true">
-                              {hasTasks && <span className="fullcal__task-dot" />}
+                              {dayPriority && (
+                                <span
+                                  className={`fullcal__task-dot priority-dot--${dayPriority}`}
+                                />
+                              )}
                             </span>
                           </button>
                         )
@@ -915,7 +1153,7 @@ function App() {
                 }
                 const isSelected = cell.key === selectedDate
                 const isToday = cell.key === todayKey
-                const hasTasks = datesWithAssignments.has(cell.key)
+                const dayPriority = datePriorityMap.get(cell.key)
 
                 return (
                   <button
@@ -934,7 +1172,11 @@ function App() {
                     </span>
                     <span className="sheet__day-num">{cell.num}</span>
                     <span className="sheet__dot-slot" aria-hidden="true">
-                      {hasTasks && <span className="sheet__task-dot" />}
+                      {dayPriority && (
+                        <span
+                          className={`sheet__task-dot priority-dot--${dayPriority}`}
+                        />
+                      )}
                     </span>
                   </button>
                 )
@@ -943,7 +1185,8 @@ function App() {
 
             <form className="sheet__form" onSubmit={handleSaveAssignment}>
               <h3 className="sheet__form-title">
-                Opdracht toevoegen · {formatShortDate(selectedDate)}
+                {editingId !== null ? "Opdracht bewerken" : "Opdracht toevoegen"}{" "}
+                · {formatShortDate(selectedDate)}
               </h3>
               <input
                 type="text"
@@ -993,10 +1236,85 @@ function App() {
                     />
                   </div>
                 </div>
+
+                <div className="sheet__schedule-row">
+                  <span className="sheet__schedule-label">Prioriteit:</span>
+                  <div
+                    className="sheet__priority-group"
+                    role="group"
+                    aria-label="Prioriteit"
+                  >
+                    {PRIORITY_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`sheet__priority-btn sheet__priority-btn--${option.value}${priority === option.value ? " sheet__priority-btn--active" : ""}`}
+                        aria-pressed={priority === option.value}
+                        onClick={() => setPriority(option.value)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sheet__schedule-row sheet__schedule-row--stack">
+                  <div className="sheet__progress-top">
+                    <span className="sheet__schedule-label">Voortgang:</span>
+                    <span className="sheet__progress-value">{progress}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    className="sheet__progress-slider"
+                    style={{
+                      background: `linear-gradient(to right, var(--accent) ${progress}%, #2a2a2a ${progress}%)`,
+                    }}
+                    aria-label="Voortgangspercentage"
+                    value={progress}
+                    onChange={(event) => setProgress(Number(event.target.value))}
+                  />
+                </div>
+
+                <div className="sheet__schedule-row">
+                  <span className="sheet__schedule-label">Tijd besteed:</span>
+                  <div className="sheet__duration-inputs">
+                    <label className="sheet__duration-field">
+                      <input
+                        type="number"
+                        min="0"
+                        max="999"
+                        inputMode="numeric"
+                        className="sheet__duration-input"
+                        aria-label="Uren besteed"
+                        value={timeHours}
+                        onChange={(event) => setTimeHours(event.target.value)}
+                      />
+                      <span>u</span>
+                    </label>
+                    <label className="sheet__duration-field">
+                      <input
+                        type="number"
+                        min="0"
+                        max="59"
+                        inputMode="numeric"
+                        className="sheet__duration-input"
+                        aria-label="Minuten besteed"
+                        value={timeMinutes}
+                        onChange={(event) => setTimeMinutes(event.target.value)}
+                      />
+                      <span>min</span>
+                    </label>
+                  </div>
+                </div>
               </div>
 
               <button type="submit" className="sheet__save">
-                Opdracht toevoegen
+                {editingId !== null
+                  ? "Wijzigingen opslaan"
+                  : "Opdracht toevoegen"}
               </button>
             </form>
           </section>
