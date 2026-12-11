@@ -161,7 +161,6 @@ ________________________________________
 
 
 Android Studio
-Naast de ontwikkeling van de webapplicatie is Android Studio geïnstalleerd om StudyFlow ook als Android-applicatie te kunnen bouwen.
 Hiermee is een volgende stap gezet richting het beschikbaar maken van StudyFlow als mobiele applicatie. De bestaande mobiele vormgeving en bediening vormen hiervoor de basis.
 ________________________________________
 
