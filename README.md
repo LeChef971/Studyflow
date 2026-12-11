@@ -113,7 +113,7 @@ ________________________________________
 
 
 
-Fase 6: Prioriteiten, voortgang en studietijd (10 december 2026)
+Fase 6: Prioriteiten, voortgang en studietijd (6 december 2026)
 Doel van deze fase
 In deze fase werd de functionaliteit van individuele opdrachten uitgebreid. Het doel was om niet alleen bij te houden wat er gedaan moet worden, maar ook hoeveel werk al is verricht en hoeveel tijd eraan besteed wordt.
 Wat is er gedaan?
