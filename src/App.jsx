@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import "./App.css"
+import { AssignmentList } from "./AssignmentCard"
 
 const DAY_LABELS = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 const STORAGE_KEY = "studyflow.assignments"
@@ -32,11 +33,18 @@ function normalizeAssignment(item) {
       ? Math.floor(item.timeSpentSeconds)
       : 0
 
+  const dueDate = isDateKey(item.dueDate)
+    ? item.dueDate
+    : isDateKey(item.deadline)
+      ? item.deadline
+      : toDateKey(new Date())
+
   return {
     ...item,
     priority,
     progress,
     timeSpentSeconds,
+    dueDate,
   }
 }
 
@@ -177,6 +185,19 @@ function parseDateKey(dateKey) {
   return new Date(year, month - 1, day)
 }
 
+function isDateKey(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+  const [year, month, day] = value.split("-").map(Number)
+  const date = new Date(year, month - 1, day)
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  )
+}
+
 function addMonths(dateKey, delta) {
   const date = parseDateKey(dateKey)
   const targetDay = date.getDate()
@@ -253,6 +274,15 @@ function formatShortDate(dateKey) {
   }).format(parseDateKey(dateKey))
 }
 
+function formatDueDate(dateKey) {
+  const formatted = new Intl.DateTimeFormat("nl-NL", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  }).format(parseDateKey(dateKey))
+  return formatted.replace(".", "")
+}
+
 function getDefaultTimeRange() {
   const now = new Date()
   const startHour = Math.min(now.getHours() + 1, 22)
@@ -312,6 +342,7 @@ function App() {
   const [progress, setProgress] = useState(0)
   const [timeHours, setTimeHours] = useState("0")
   const [timeMinutes, setTimeMinutes] = useState("0")
+  const [dueDate, setDueDate] = useState(() => toDateKey(new Date()))
   const [activeTimerId, setActiveTimerId] = useState(null)
   const [sheetDragY, setSheetDragY] = useState(0)
   const [isSheetDragging, setIsSheetDragging] = useState(false)
@@ -428,6 +459,7 @@ function App() {
     setProgress(0)
     setTimeHours("0")
     setTimeMinutes("0")
+    setDueDate(selectedDate)
   }
 
   function openAddSheet() {
@@ -453,6 +485,9 @@ function App() {
     setProgress(assignment.progress ?? 0)
     setTimeHours(String(Math.floor(totalMinutes / 60)))
     setTimeMinutes(String(totalMinutes % 60))
+    setDueDate(
+      isDateKey(assignment.dueDate) ? assignment.dueDate : assignment.deadline,
+    )
     setIsCalendarOpen(true)
   }
 
@@ -465,6 +500,7 @@ function App() {
     const minutes = Math.max(0, Number.parseInt(timeMinutes, 10) || 0)
     const timeSpentSeconds = hours * 3600 + minutes * 60
     const safeProgress = Math.min(100, Math.max(0, Math.round(Number(progress) || 0)))
+    const safeDueDate = isDateKey(dueDate) ? dueDate : selectedDate
 
     if (editingId !== null) {
       setAssignments((prev) =>
@@ -478,6 +514,7 @@ function App() {
                 startTime,
                 endTime,
                 deadline: selectedDate,
+                dueDate: safeDueDate,
                 priority,
                 progress: safeProgress,
                 timeSpentSeconds,
@@ -497,6 +534,7 @@ function App() {
       startTime,
       endTime,
       deadline: selectedDate,
+      dueDate: safeDueDate,
       status: "open",
       priority,
       progress: safeProgress,
@@ -529,6 +567,16 @@ function App() {
 
   function handleToggleTimer(id) {
     setActiveTimerId((current) => (current === id ? null : id))
+  }
+
+  function handleDeleteAssignment(id) {
+    if (activeTimerId === id) {
+      setActiveTimerId(null)
+    }
+    if (editingId === id) {
+      closeCalendar()
+    }
+    setAssignments((prev) => prev.filter((item) => item.id !== id))
   }
 
   function closeCalendar() {
@@ -620,11 +668,16 @@ function App() {
 
   const weekDays = getWeekDays(selectedDate)
   const datePriorityMap = new Map()
+  const dueDateSet = new Set()
   for (const item of assignments) {
     const itemPriority = item.priority || "gemiddeld"
     const current = datePriorityMap.get(item.deadline)
     if (!current || PRIORITY_RANK[itemPriority] > PRIORITY_RANK[current]) {
       datePriorityMap.set(item.deadline, itemPriority)
+    }
+    const itemDueDate = item.dueDate || item.deadline
+    if (isDateKey(itemDueDate)) {
+      dueDateSet.add(itemDueDate)
     }
   }
   const visibleAssignments = showAllAssignments
@@ -691,6 +744,7 @@ function App() {
           const isSelected = day.key === selectedDate
           const isToday = day.key === todayKey
           const dayPriority = datePriorityMap.get(day.key)
+          const hasDueDate = dueDateSet.has(day.key)
           return (
             <li
               key={day.key}
@@ -711,11 +765,15 @@ function App() {
                 </span>
                 <span className="home__day-label">{day.label}</span>
                 <span className="home__day-num">{day.num}</span>
-                {dayPriority && (
-                  <span
-                    className={`home__day-dot priority-dot--${dayPriority}`}
-                    aria-hidden="true"
-                  />
+                {(dayPriority || hasDueDate) && (
+                  <span className="home__day-dots" aria-hidden="true">
+                    {hasDueDate && <span className="due-dot" title="Inleverdatum" />}
+                    {dayPriority && (
+                      <span
+                        className={`home__day-dot priority-dot--${dayPriority}`}
+                      />
+                    )}
+                  </span>
                 )}
               </button>
             </li>
@@ -751,103 +809,20 @@ function App() {
             : "Geen opdrachten op deze datum."}
         </p>
       ) : (
-        <ul className="home__tasks">
-          {visibleAssignments.map((assignment) => {
-            const isDone = assignment.status === "done"
-            const isTimerRunning = activeTimerId === assignment.id
-            const itemPriority = assignment.priority || "gemiddeld"
-            const itemProgress = assignment.progress ?? 0
-            return (
-              <li
-                key={assignment.id}
-                className={`home__task${isDone ? " home__task--done" : ""}`}
-              >
-                <div className="home__task-row">
-                  <div className="home__task-main">
-                    <div className="home__task-heading">
-                      <p className="home__task-title">{assignment.title}</p>
-                      <span
-                        className={`home__priority-badge home__priority-badge--${itemPriority}`}
-                      >
-                        {getPriorityLabel(itemPriority)}
-                      </span>
-                    </div>
-                    {assignment.description && (
-                      <p className="home__task-description">
-                        {assignment.description}
-                      </p>
-                    )}
-                    <p className="home__task-meta">
-                      {assignment.subject} · {formatShortDate(assignment.deadline)} ·{" "}
-                      {assignment.startTime}–{assignment.endTime}
-                    </p>
-                  </div>
-                  <div className="home__task-actions">
-                    <button
-                      type="button"
-                      className="home__task-edit"
-                      onClick={() => openEditSheet(assignment)}
-                    >
-                      Bewerken
-                    </button>
-                    <button
-                      type="button"
-                      className="home__task-toggle"
-                      onClick={() => handleToggleDone(assignment.id)}
-                    >
-                      {isDone ? "Afgerond" : "Markeer afgerond"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="home__task-details">
-                  <div className="home__task-progress">
-                    <div className="home__task-progress-header">
-                      <span className="home__task-detail-label">Voortgang</span>
-                      <span className="home__task-progress-value">
-                        {itemProgress}%
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="5"
-                      className="home__progress-slider"
-                      style={{
-                        background: `linear-gradient(to right, var(--accent) ${itemProgress}%, #2a2a2a ${itemProgress}%)`,
-                      }}
-                      aria-label={`Voortgang voor ${assignment.title}`}
-                      value={itemProgress}
-                      onChange={(event) =>
-                        handleProgressChange(assignment.id, event.target.value)
-                      }
-                    />
-                  </div>
-
-                  <div className="home__task-time">
-                    <span className="home__task-time-value">
-                      Tijd:{" "}
-                      <strong>
-                        {formatDuration(
-                          assignment.timeSpentSeconds,
-                          isTimerRunning,
-                        )}
-                      </strong>
-                    </span>
-                    <button
-                      type="button"
-                      className={`home__timer-btn${isTimerRunning ? " home__timer-btn--active" : ""}`}
-                      onClick={() => handleToggleTimer(assignment.id)}
-                    >
-                      {isTimerRunning ? "Pauzeer" : "Start timer"}
-                    </button>
-                  </div>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+        <AssignmentList
+          assignments={visibleAssignments}
+          activeTimerId={activeTimerId}
+          getPriorityLabel={getPriorityLabel}
+          formatShortDate={formatShortDate}
+          formatDueDate={formatDueDate}
+          todayKey={todayKey}
+          formatDuration={formatDuration}
+          onEdit={openEditSheet}
+          onDelete={handleDeleteAssignment}
+          onToggleDone={handleToggleDone}
+          onProgressChange={handleProgressChange}
+          onToggleTimer={handleToggleTimer}
+        />
       )}
 
       {isFullCalendarOpen && (
@@ -1014,6 +989,7 @@ function App() {
                         const isToday = cell.key === todayKey
                         const isSelected = cell.key === selectedDate
                         const dayPriority = datePriorityMap.get(cell.key)
+                        const hasDueDate = dueDateSet.has(cell.key)
 
                         return (
                           <button
@@ -1030,10 +1006,15 @@ function App() {
                           >
                             <span className="fullcal__day-num">{cell.num}</span>
                             <span className="fullcal__dot-slot" aria-hidden="true">
-                              {dayPriority && (
-                                <span
-                                  className={`fullcal__task-dot priority-dot--${dayPriority}`}
-                                />
+                              {(hasDueDate || dayPriority) && (
+                                <span className="calendar-day-dots">
+                                  {hasDueDate && <span className="due-dot" />}
+                                  {dayPriority && (
+                                    <span
+                                      className={`fullcal__task-dot priority-dot--${dayPriority}`}
+                                    />
+                                  )}
+                                </span>
                               )}
                             </span>
                           </button>
@@ -1154,6 +1135,7 @@ function App() {
                 const isSelected = cell.key === selectedDate
                 const isToday = cell.key === todayKey
                 const dayPriority = datePriorityMap.get(cell.key)
+                const hasDueDate = dueDateSet.has(cell.key)
 
                 return (
                   <button
@@ -1172,10 +1154,15 @@ function App() {
                     </span>
                     <span className="sheet__day-num">{cell.num}</span>
                     <span className="sheet__dot-slot" aria-hidden="true">
-                      {dayPriority && (
-                        <span
-                          className={`sheet__task-dot priority-dot--${dayPriority}`}
-                        />
+                      {(hasDueDate || dayPriority) && (
+                        <span className="calendar-day-dots">
+                          {hasDueDate && <span className="due-dot" />}
+                          {dayPriority && (
+                            <span
+                              className={`sheet__task-dot priority-dot--${dayPriority}`}
+                            />
+                          )}
+                        </span>
                       )}
                     </span>
                   </button>
@@ -1215,6 +1202,20 @@ function App() {
               />
 
               <div className="sheet__schedule">
+                <div className="sheet__schedule-row">
+                  <label className="sheet__schedule-label" htmlFor="due-date">
+                    Inleveren:
+                  </label>
+                  <input
+                    id="due-date"
+                    type="date"
+                    className="sheet__date-input"
+                    aria-label="Inleverdatum"
+                    value={dueDate}
+                    onChange={(event) => setDueDate(event.target.value)}
+                  />
+                </div>
+
                 <div className="sheet__schedule-row">
                   <span className="sheet__schedule-label">Begin:</span>
                   <div className="sheet__schedule-pills">

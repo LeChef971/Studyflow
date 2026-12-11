@@ -1,0 +1,440 @@
+.assignment-list {
+  gap: 12px;
+}
+
+.assignment-card__tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.assignment-card {
+  position: relative;
+  padding: 14px 14px 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #111113;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.assignment-card--running {
+  border-color: rgba(220, 38, 38, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(220, 38, 38, 0.18),
+    0 8px 24px -12px rgba(220, 38, 38, 0.45);
+}
+
+.assignment-card--done {
+  opacity: 0.56;
+}
+
+.assignment-card--done .assignment-card__title {
+  text-decoration: line-through;
+  color: #a1a1aa;
+}
+
+.assignment-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.assignment-card__title-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.assignment-card__title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.assignment-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: #fafafa;
+  word-break: break-word;
+}
+
+.assignment-card__desc {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #a1a1aa;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.assignment-card__check {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.assignment-card__check:hover {
+  border-color: rgba(255, 255, 255, 0.58);
+}
+
+.assignment-card__check:active {
+  transform: scale(0.92);
+}
+
+.assignment-card__check:focus-visible,
+.assignment-card__menu-trigger:focus-visible,
+.assignment-card__menu-item:focus-visible,
+.assignment-card__play-btn:focus-visible,
+.assignment-card__slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.assignment-card__check--done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.assignment-card__check--done:hover {
+  border-color: #ef4444;
+  background: #ef4444;
+}
+
+.assignment-card__right-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.assignment-card__priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+  font-weight: 500;
+  color: #a1a1aa;
+}
+
+.assignment-card__priority-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.assignment-card__priority-dot--hoog {
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
+}
+
+.assignment-card__priority-dot--gemiddeld {
+  background: #f59e0b;
+}
+
+.assignment-card__priority-dot--laag {
+  background: #22c55e;
+}
+
+.assignment-card__menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.assignment-card__menu-trigger {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #71717a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.assignment-card__menu-trigger:hover,
+.assignment-card__menu-trigger--open {
+  color: #fafafa;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.assignment-card__menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #18181b;
+  box-shadow:
+    0 14px 28px -8px rgba(0, 0, 0, 0.8),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.assignment-card__menu-item {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #e4e4e7;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.assignment-card__menu-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.assignment-card__menu-item--danger {
+  color: #f87171;
+}
+
+.assignment-card__menu-item--danger:hover {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.assignment-card__meta {
+  margin-top: 8px;
+  padding-left: 30px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #8b8b94;
+}
+
+.assignment-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.assignment-card__due {
+  color: #d4d4d8;
+  font-weight: 500;
+}
+
+.assignment-card__due--overdue {
+  color: #f87171;
+}
+
+.assignment-card__footer {
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.assignment-card__timer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.assignment-card__play-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fafafa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.assignment-card__play-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.assignment-card__play-btn:active {
+  transform: scale(0.94);
+}
+
+.assignment-card__play-btn--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.45);
+}
+
+.assignment-card__timer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.assignment-card__micro-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #71717a;
+}
+
+.assignment-card__live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+  animation: assignment-card-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes assignment-card-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.assignment-card__duration {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #fafafa;
+  line-height: 1.2;
+}
+
+.assignment-card__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.assignment-card__progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.assignment-card__pct {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e4e4e7;
+}
+
+.assignment-card__slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--fill, 0%),
+    rgba(255, 255, 255, 0.12) var(--fill, 0%)
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.assignment-card__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fafafa;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.assignment-card__slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.assignment-card__slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fafafa;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.assignment-card__ambient-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 0 0 14px 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.assignment-card__ambient-fill {
+  height: 100%;
+  background: var(--accent);
+  opacity: 0.8;
+  transition: width 0.18s ease;
+}
