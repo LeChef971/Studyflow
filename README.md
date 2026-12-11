@@ -1,4 +1,8 @@
 Projectdocumentatie – StudyFlow
+
+
+
+
 Inleiding
 StudyFlow is een mobiele studieplanner waarmee studenten hun schoolwerk, opdrachten, deadlines en studietijd overzichtelijk op één plek kunnen beheren. De applicatie is ontworpen met een mobiele uitstraling, zodat deze vooral prettig werkt op een smartphone. De interface heeft een donkere vormgeving met rode accenten, waardoor belangrijke onderdelen goed opvallen en de applicatie een herkenbare uitstraling krijgt.
 Het belangrijkste doel van StudyFlow is om studenten meer structuur te geven tijdens hun schoolperiode. Door opdrachten, deadlines, prioriteiten en voortgang bij te houden, kan een student beter bepalen welk werk aandacht nodig heeft.
